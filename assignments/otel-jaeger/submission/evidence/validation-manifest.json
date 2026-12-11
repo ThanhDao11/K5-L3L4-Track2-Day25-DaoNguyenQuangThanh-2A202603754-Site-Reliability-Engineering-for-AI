@@ -1,0 +1,23 @@
+{
+  ".dockerignore": "060348bc29d45e411d4a417dc21c3ebd21ebf84a19f3d7a16b69c24b0e4785c6",
+  "agent.py": "92b35606484e92a3aee897b999837c104c4821c1741602bd8d959781c6ff3c8f",
+  "collector.yaml": "cf561d2b038c1ce86a0fbce6f7f36505c1074242411471ba3c339ae09fd65855",
+  "docker-compose.yml": "467d6d7fe8e4e59d29dc8283575a8f5b0c9a831120c76179f9516780a8e7312e",
+  "Dockerfile": "a9b6508e4f50906b7cb43ead71db1e90ed7ef5676652d71ebe6c2404d9ab57c8",
+  "jaeger.yaml": "c5a99e8a8afd70765e6ce16d218a1ed6f7db6af2699b646375fe0671c9b0b6f1",
+  "prometheus.yaml": "923620799b4ddfc7070b42238bb947e16c24525ebf52f76b5e57f467a483a2ce",
+  "README.md": "296febe3625abfad0be4bc6fa68f769b38430a4f846b8cf8e80c74f5646d5ce6",
+  "requirements.txt": "10d3d9cc2f79f86c1d1b14d1072f2603961ff0fd2e5dbd1ed38ecc57822e4f2d",
+  "telemetry.py": "93ee66c143509d502d67e874604427a1d83fcc951a74a77005f6ec615f18292f",
+  "tool.py": "0e9d7ebaf417e7223f065f33cba51848090df8bc86ee047f66c33578e1f71d25",
+  "evidence/check-result-initial.json": "2e12cf5399431e0b3996b31cb6d7b7ae76d5d8f0afc87fab619cf4da91e2f3ef",
+  "evidence/check-result.json": "0b5f1d3c72d66edd17c85459cf477b2388d5c0701337d96aef79ba9d2a99b3e0",
+  "evidence/screenshot-traces.json": "95c2ce285a4820c35be03b0d559497d94f01f2bad0f2e9e4e5284e0b4c065378",
+  "evidence/trace-P1-2.json": "39022d3abe32184ed7dfcbdcb93a2ad49afd4f0ea5444d8f93019807965eea65",
+  "evidence/trace-P2-1.json": "ef9120dd3af6313c2084da3e1ec2f296fd2f244a1cfb0e9f6edf638fcbece33c",
+  "evidence/trace-P2-2.json": "5fb9b51e05195e271a7e84de72b174d2927980702a5c2e22bab38ebe48794abd",
+  "evidence/trace-P2-3.json": "047896e5c3318df0d9fbe5e74bb5ee13561b83813dbeaad40b77a09f3a10b365",
+  "screenshots/error-trace.jpg": "1e89c65fe084408f04e67125f3e9751e344f335e63503965b1c608ed6763e807",
+  "screenshots/monitor.jpg": "448d3008e0b6f90a5a1bb06bfcb59aa1e09fbadeb632acdeb0f9395e5e1cac85",
+  "screenshots/normal-trace.jpg": "9a43b490adbdeb1da45efea2af0ce8733ab0e2824658782fa470e39885120a69"
+}
