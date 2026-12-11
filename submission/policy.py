@@ -19,12 +19,12 @@ import time
 # --------------------------------------------------------------------------
 CONFIG = {
     "primary_model": "main-large",
-    "fallback_model": None,          # e.g. "fallback-small"; None = no fallback
-    "max_attempts": 1,               # total tries per model (1 = no retry)
+    "fallback_model": "fallback-small",          # e.g. "fallback-small"; None = no fallback
+    "max_attempts": 3,               # total tries per model (1 = no retry)
     "request_timeout_s": 10.0,       # per provider call
-    "max_inflight": 1000,            # gateway concurrency cap (C)
-    "tenant_rate_per_s": 1000.0,     # token-bucket refill per tenant, requests/s (C)
-    "tenant_burst": 1000,            # token-bucket capacity per tenant (C)
+    "max_inflight": 16,              # gateway concurrency cap (C)
+    "tenant_rate_per_s": 10.0,       # token-bucket refill per tenant, requests/s (C)
+    "tenant_burst": 12,              # token-bucket capacity per tenant (C)
     "breaker_failure_threshold": 5,  # consecutive failures that open the breaker (B)
     "breaker_reset_s": 2.0,          # how long the breaker stays open (B)
 }
@@ -40,12 +40,22 @@ def backoff_delay(attempt: int, retry_after_s: float | None, rng: random.Random)
     else None. TODO: exponential backoff with full jitter, honour retry-after,
     and cap the delay so a retry never blows the TTFT SLO on its own.
     """
-    return 0.0
+    base: float = 0.2
+    cap: float = 4.0
+    effective_attempt = max(1, attempt)
+    exp_ceiling = min(cap, base * (2 ** (effective_attempt - 1)))
+    jittered = rng.uniform(0.0, exp_ceiling)
 
+    if retry_after_s is not None and retry_after_s > 0.0:
+        return max(jittered, retry_after_s)
+
+    return jittered
+
+RETRYABLE_STATUSES: set[int] = {429, 503}
 
 def is_retryable(status: int) -> bool:
     """Which provider statuses are worth retrying? TODO: decide and justify."""
-    return False
+    return status in RETRYABLE_STATUSES
 
 
 # --------------------------------------------------------------------------
@@ -60,12 +70,62 @@ class CircuitBreaker:
         self.failure_threshold = failure_threshold
         self.reset_s = reset_s
         self.state = "closed"
+        self._lock = threading.Lock()
+        self._consecutive_failures = 0
+        self._opened_at: float | None = None
+        self._probe_in_flight = False
 
     def allow(self) -> bool:
-        return True
+        with self._lock:
+            if self.state == "closed":
+                return True
+
+            if self.state == "open":
+                if self._opened_at is not None and (time.monotonic() - self._opened_at) >= self.reset_s:
+                    self.state = "half-open"
+                    self._probe_in_flight = True
+                    return True
+                return False
+
+            # state == "half-open": chỉ cho phép 1 probe đang chạy
+            if not self._probe_in_flight:
+                self._probe_in_flight = True
+                return True
+            return False
 
     def record(self, success: bool) -> None:
-        pass
+        with self._lock:
+            if self.state == "closed":
+                if success:
+                    self._consecutive_failures = 0
+                else:
+                    self._consecutive_failures += 1
+                    if self._consecutive_failures >= self.failure_threshold:
+                        self.state = "open"
+                        self._opened_at = time.monotonic()
+                        self._probe_in_flight = False
+                return
+
+            if self.state == "half-open":
+                # Giải phóng probe và chuyển trạng thái theo kết quả gọi
+                self._probe_in_flight = False
+                if success:
+                    self.state = "closed"
+                    self._consecutive_failures = 0
+                    self._opened_at = None
+                else:
+                    self.state = "open"
+                    self._opened_at = time.monotonic()
+                return
+
+    def snapshot(self) -> dict[str, object]:
+        with self._lock:
+            return {
+                "state": self.state,
+                "consecutive_failures": self._consecutive_failures,
+                "probe_in_flight": self._probe_in_flight,
+                "opened_at": self._opened_at,
+            }
 
 
 # --------------------------------------------------------------------------
@@ -80,10 +140,20 @@ class TokenBucket:
         self.rate_per_s = rate_per_s
         self.burst = burst
         self.lock = threading.Lock()
+        self.tokens: float = float(burst)
+        self.last_updated: float = time.monotonic()
 
     def allow(self) -> bool:
-        return True
+        with self.lock:
+            now = time.monotonic()
+            elapsed = max(0.0, now - self.last_updated)
+            self.tokens = min(float(self.burst), self.tokens + elapsed * self.rate_per_s)
+            self.last_updated = now
 
+            if self.tokens >= 1.0:
+                self.tokens -= 1.0
+                return True
+            return False
 
 # --------------------------------------------------------------------------
 # C2 · Admission control / load shedding
@@ -94,6 +164,8 @@ def should_shed(inflight: int, recent_p95_ttft_ms: float | None) -> bool:
     `inflight` = requests currently inside the gateway; `recent_p95_ttft_ms` =
     p95 TTFT of the last ~50 completed requests (None until enough data).
     TODO: shed on CONFIG["max_inflight"] and/or on latency."""
+    if inflight >= CONFIG["max_inflight"]:
+        return True
     return False
 
 
